@@ -1,0 +1,28 @@
+{
+  "name": "airdrone-monitoramento-esp32",
+  "version": "1.0.0",
+  "description": "Painel de monitoramento ambiental com ESP32-S3, LDR, LEDs, buzzer e dashboard web em tempo real.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "ports": "node listar-portas.js"
+  },
+  "keywords": [
+    "esp32",
+    "iot",
+    "airdrone",
+    "monitoramento",
+    "nodejs",
+    "serial",
+    "dashboard"
+  ],
+  "author": "Pedro Henrique Bispo",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "@serialport/parser-readline": "^13.0.0",
+    "cors": "^2.8.5",
+    "express": "^5.1.0",
+    "serialport": "^13.0.0"
+  }
+}

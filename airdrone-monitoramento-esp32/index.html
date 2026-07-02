@@ -1,0 +1,1011 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AirDrone · Monitoramento de Qualidade do Ar em Drone</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.4/chart.umd.min.js"></script>
+<style>
+  :root{
+    --sky-100:#eaf4fc;
+    --sky-200:#d3e9f8;
+    --sky-300:#a9d4f2;
+    --blue-500:#1e6fd9;
+    --blue-600:#155bb5;
+    --navy-900:#0b3d66;
+    --ink:#0f2540;
+    --cyan-400:#5ac8fa;
+    --amber:#e08a1e;
+    --green:#1f9d63;
+    --red:#d8483b;
+    --white:#ffffff;
+    --shadow: 0 12px 30px -12px rgba(11,61,102,.25);
+    --radius: 18px;
+    --font-display:'Space Grotesk', sans-serif;
+    --font-body:'Inter', sans-serif;
+    --font-mono:'JetBrains Mono', monospace;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  html,body{height:100%;}
+  body{
+    font-family:var(--font-body);
+    color:var(--ink);
+    background:
+      radial-gradient(1200px 600px at 85% -10%, #ffffff 0%, transparent 60%),
+      radial-gradient(900px 500px at -10% 110%, #cfe8fb 0%, transparent 55%),
+      linear-gradient(180deg, var(--sky-100), var(--sky-200));
+    min-height:100vh;
+    overflow-x:hidden;
+  }
+  ::selection{background:var(--blue-500); color:#fff;}
+
+  /* ---------- decorative cloud grid backdrop ---------- */
+  .sky-grid{
+    position:fixed; inset:0; z-index:0; pointer-events:none;
+    background-image:
+      linear-gradient(rgba(11,61,102,0.05) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(11,61,102,0.05) 1px, transparent 1px);
+    background-size:48px 48px;
+    mask-image: radial-gradient(ellipse 90% 70% at 50% 30%, black 40%, transparent 90%);
+  }
+
+  /* ================= LOGIN ================= */
+  #login-screen{
+    position:relative; z-index:1;
+    min-height:100vh;
+    display:flex; align-items:center; justify-content:center;
+    padding:24px;
+  }
+  .login-card{
+    position:relative;
+    width:100%; max-width:920px;
+    display:grid; grid-template-columns:1.1fr 1fr;
+    background:var(--white);
+    border-radius:24px;
+    overflow:hidden;
+    box-shadow: var(--shadow);
+    border:1px solid #ffffff;
+  }
+  .login-visual{
+    background:
+      radial-gradient(circle at 30% 20%, rgba(255,255,255,.35), transparent 40%),
+      linear-gradient(160deg, var(--blue-500), var(--navy-900) 120%);
+    color:#fff;
+    padding:44px 38px;
+    display:flex; flex-direction:column; justify-content:space-between;
+    position:relative;
+  }
+  .login-visual .brand{
+    display:flex; align-items:center; gap:10px;
+    font-family:var(--font-display); font-weight:700; letter-spacing:.02em;
+    font-size:1.15rem;
+  }
+  .login-visual .drone-icon{width:30px; height:30px;}
+  .login-visual h1{
+    font-family:var(--font-display);
+    font-size:1.9rem; line-height:1.2; margin-top:26px;
+    font-weight:600;
+  }
+  .login-visual p{
+    margin-top:14px; font-size:.92rem; color:#dcecfb; max-width:34ch;
+  }
+  .flight-path{
+    position:absolute; right:-30px; bottom:-30px; opacity:.5;
+  }
+  .telemetry-chip{
+    margin-top:28px; display:flex; gap:10px; flex-wrap:wrap;
+  }
+  .telemetry-chip span{
+    font-family:var(--font-mono); font-size:.72rem;
+    background:rgba(255,255,255,.12); border:1px solid rgba(255,255,255,.25);
+    padding:6px 10px; border-radius:20px;
+  }
+  .login-form{
+    padding:44px 40px;
+    display:flex; flex-direction:column; justify-content:center;
+  }
+  .login-form .eyebrow{
+    font-family:var(--font-mono); font-size:.72rem; letter-spacing:.14em;
+    text-transform:uppercase; color:var(--blue-600); font-weight:700;
+  }
+  .login-form h2{
+    font-family:var(--font-display); font-size:1.6rem; margin-top:8px; color:var(--navy-900);
+  }
+  .login-form .sub{ color:#5c7690; font-size:.88rem; margin-top:6px; margin-bottom:28px;}
+  .field{ margin-bottom:16px; }
+  .field label{
+    display:block; font-size:.78rem; font-weight:600; color:var(--navy-900); margin-bottom:6px;
+  }
+  .field input{
+    width:100%; padding:12px 14px; border-radius:12px;
+    border:1.5px solid var(--sky-300); background:var(--sky-100);
+    font-family:var(--font-mono); font-size:.92rem; color:var(--ink);
+    outline:none; transition:.15s border-color, .15s background;
+  }
+  .field input:focus{ border-color:var(--blue-500); background:#fff; }
+  .login-btn{
+    margin-top:8px; width:100%; padding:13px; border:none; border-radius:12px;
+    background:linear-gradient(135deg, var(--blue-500), var(--navy-900));
+    color:#fff; font-family:var(--font-display); font-weight:600; font-size:.95rem;
+    cursor:pointer; letter-spacing:.02em;
+    box-shadow: 0 10px 20px -8px rgba(21,91,181,.55);
+    transition:.15s transform;
+  }
+  .login-btn:hover{ transform:translateY(-1px); }
+  .login-btn:active{ transform:translateY(0px); }
+  .hint{
+    margin-top:16px; font-size:.76rem; color:#7590a8; background:var(--sky-100);
+    border:1px dashed var(--sky-300); border-radius:10px; padding:10px 12px;
+  }
+  .hint b{ color:var(--navy-900); }
+  .error-msg{
+    display:none; margin-top:14px; font-size:.82rem; color:var(--red);
+    background:#fdeceb; border:1px solid #f6c9c4; padding:9px 12px; border-radius:10px;
+  }
+  .shake{ animation: shake .35s; }
+  @keyframes shake{
+    0%,100%{transform:translateX(0);}
+    25%{transform:translateX(-6px);}
+    75%{transform:translateX(6px);}
+  }
+
+  /* ================= DASHBOARD ================= */
+  #dashboard-screen{ display:none; position:relative; z-index:1; }
+  .topbar{
+    display:flex; align-items:center; justify-content:space-between;
+    padding:16px 32px; background:rgba(255,255,255,.75); backdrop-filter:blur(10px);
+    border-bottom:1px solid var(--sky-300); position:sticky; top:0; z-index:20;
+  }
+  .topbar .brand{ display:flex; align-items:center; gap:10px; }
+  .topbar .brand svg{ width:26px; height:26px; }
+  .topbar .brand span{ font-family:var(--font-display); font-weight:700; color:var(--navy-900); font-size:1.05rem;}
+  .status-pill{
+    display:flex; align-items:center; gap:8px; font-family:var(--font-mono); font-size:.78rem;
+    background:var(--sky-100); border:1px solid var(--sky-300); padding:6px 12px; border-radius:20px;
+    color:var(--navy-900);
+  }
+  .dot{ width:8px; height:8px; border-radius:50%; background:var(--green); box-shadow:0 0 0 4px rgba(31,157,99,.18); animation:pulse 2s infinite;}
+  @keyframes pulse{ 50%{ opacity:.45; } }
+  .top-right{ display:flex; align-items:center; gap:14px; }
+  .logout-btn{
+    font-family:var(--font-body); font-size:.82rem; font-weight:600; color:var(--blue-600);
+    background:#fff; border:1px solid var(--sky-300); padding:8px 14px; border-radius:10px; cursor:pointer;
+  }
+  .logout-btn:hover{ background:var(--sky-100); }
+
+  .wrap{ max-width:1280px; margin:0 auto; padding:28px 32px 60px; }
+
+  .hero-row{
+    display:grid; grid-template-columns:1.4fr 1fr; gap:20px; margin-bottom:22px;
+  }
+  .hero-card{
+    background:linear-gradient(135deg, var(--blue-500), var(--navy-900) 130%);
+    color:#fff; border-radius:var(--radius); padding:28px 30px; position:relative; overflow:hidden;
+    box-shadow:var(--shadow);
+  }
+  .hero-card .eyebrow{ font-family:var(--font-mono); font-size:.72rem; letter-spacing:.14em; text-transform:uppercase; color:#bfe0fb;}
+  .hero-card h1{ font-family:var(--font-display); font-size:1.7rem; margin-top:8px; max-width:22ch;}
+  .hero-card p{ margin-top:10px; color:#dcecfb; font-size:.88rem; max-width:48ch; }
+  .hero-stats{ display:flex; gap:26px; margin-top:22px; flex-wrap:wrap;}
+  .hero-stats div span{ display:block; }
+  .hero-stats .num{ font-family:var(--font-mono); font-size:1.35rem; font-weight:700;}
+  .hero-stats .lbl{ font-size:.72rem; color:#bfe0fb; margin-top:2px;}
+  .drone-mark{ position:absolute; right:-10px; bottom:-20px; opacity:.18; width:220px; }
+
+  .aqi-card{
+    background:#fff; border-radius:var(--radius); padding:26px 26px; box-shadow:var(--shadow);
+    display:flex; flex-direction:column; justify-content:space-between; border:1px solid var(--sky-200);
+  }
+  .aqi-card .eyebrow{ font-family:var(--font-mono); font-size:.72rem; letter-spacing:.14em; text-transform:uppercase; color:var(--blue-600); font-weight:700;}
+  .aqi-badge{ display:flex; align-items:center; gap:14px; margin-top:14px;}
+  .aqi-badge .ring{ width:78px; height:78px; }
+  .aqi-badge .txt .val{ font-family:var(--font-display); font-size:1.5rem; color:var(--navy-900); font-weight:700;}
+  .aqi-badge .txt .lvl{ font-size:.85rem; font-weight:600; }
+  .aqi-note{ margin-top:16px; font-size:.8rem; color:#5c7690; line-height:1.5;}
+
+  .section-title{
+    display:flex; align-items:center; justify-content:space-between; margin:34px 0 14px;
+  }
+  .section-title h2{ font-family:var(--font-display); font-size:1.15rem; color:var(--navy-900);}
+  .section-title .updated{ font-family:var(--font-mono); font-size:.72rem; color:#7590a8;}
+
+  .gauges{
+    display:grid; grid-template-columns:repeat(4, 1fr); gap:18px;
+  }
+  .gauge-card{
+    background:#fff; border-radius:16px; padding:20px; box-shadow:var(--shadow);
+    border:1px solid var(--sky-200); text-align:center; position:relative;
+  }
+  .gauge-card .tag{
+    position:absolute; top:14px; left:16px; font-family:var(--font-mono); font-size:.68rem;
+    color:#7590a8; letter-spacing:.05em;
+  }
+  .gauge-card .label{ font-family:var(--font-display); font-weight:600; font-size:.92rem; color:var(--navy-900); margin-top:26px;}
+  .gauge-card svg{ margin:10px auto 4px; display:block; }
+  .gauge-card .value{ font-family:var(--font-mono); font-size:1.5rem; font-weight:700; color:var(--ink);}
+  .gauge-card .unit{ font-size:.72rem; color:#7590a8; }
+  .gauge-card .status{
+    display:inline-block; margin-top:10px; font-size:.7rem; font-weight:700; padding:4px 10px;
+    border-radius:20px; letter-spacing:.03em;
+  }
+  .status.ok{ background:#e5f7ee; color:var(--green); }
+  .status.warn{ background:#fdf1e0; color:var(--amber); }
+  .status.bad{ background:#fdeceb; color:var(--red); }
+
+  .grid-2{ display:grid; grid-template-columns:1.4fr 1fr; gap:18px; margin-top:6px;}
+  .panel{ background:#fff; border-radius:16px; padding:22px; box-shadow:var(--shadow); border:1px solid var(--sky-200);}
+  .panel h3{ font-family:var(--font-display); font-size:1rem; color:var(--navy-900); margin-bottom:14px;}
+  .chart-wrap{ height:260px; }
+
+  .telemetry-list{ display:flex; flex-direction:column; gap:12px; }
+  .telemetry-row{
+    display:flex; justify-content:space-between; align-items:center;
+    padding:12px 14px; background:var(--sky-100); border-radius:10px; border:1px solid var(--sky-200);
+  }
+  .telemetry-row .k{ font-size:.82rem; color:var(--navy-900); font-weight:600; display:flex; align-items:center; gap:8px;}
+  .telemetry-row .v{ font-family:var(--font-mono); font-size:.85rem; color:var(--blue-600); font-weight:700;}
+
+  .alerts{ display:flex; flex-direction:column; gap:10px; margin-top:8px;}
+  .alert-item{
+    display:flex; gap:12px; align-items:flex-start; padding:12px 14px; border-radius:12px;
+    background:var(--sky-100); border-left:4px solid var(--blue-500); font-size:.82rem; color:#3a5570;
+  }
+  .alert-item.warn{ border-left-color:var(--amber); background:#fdf6ea;}
+  .alert-item .t{ font-family:var(--font-mono); font-size:.68rem; color:#7590a8; white-space:nowrap;}
+
+  .about-grid{ display:grid; grid-template-columns:repeat(3,1fr); gap:18px; margin-top:6px;}
+  .about-card{ background:#fff; border-radius:16px; padding:20px; box-shadow:var(--shadow); border:1px solid var(--sky-200);}
+  .about-card .num{ font-family:var(--font-mono); font-size:.72rem; color:var(--blue-600); font-weight:700; letter-spacing:.1em;}
+  .about-card h4{ font-family:var(--font-display); font-size:.98rem; color:var(--navy-900); margin:8px 0 6px;}
+  .about-card p{ font-size:.82rem; color:#5c7690; line-height:1.55;}
+
+  footer{ text-align:center; padding:30px; font-size:.75rem; color:#7590a8; font-family:var(--font-mono);}
+
+  @media (max-width:920px){
+    .login-card{ grid-template-columns:1fr; }
+    .login-visual{ order:2; }
+    .hero-row, .grid-2{ grid-template-columns:1fr; }
+    .gauges{ grid-template-columns:repeat(2,1fr); }
+    .about-grid{ grid-template-columns:1fr; }
+    .wrap{ padding:20px 16px 50px; }
+  }
+</style>
+</head>
+<body>
+<div class="sky-grid"></div>
+
+<!-- ================= LOGIN SCREEN ================= -->
+<div id="login-screen">
+  <div class="login-card">
+    <div class="login-visual">
+      <div>
+        <div class="brand">
+          <svg class="drone-icon" viewBox="0 0 48 48" fill="none">
+            <circle cx="24" cy="24" r="4.5" fill="#fff"/>
+            <line x1="24" y1="24" x2="10" y2="10" stroke="#fff" stroke-width="2"/>
+            <line x1="24" y1="24" x2="38" y2="10" stroke="#fff" stroke-width="2"/>
+            <line x1="24" y1="24" x2="10" y2="38" stroke="#fff" stroke-width="2"/>
+            <line x1="24" y1="24" x2="38" y2="38" stroke="#fff" stroke-width="2"/>
+            <circle cx="10" cy="10" r="5" stroke="#fff" stroke-width="2" fill="none"/>
+            <circle cx="38" cy="10" r="5" stroke="#fff" stroke-width="2" fill="none"/>
+            <circle cx="10" cy="38" r="5" stroke="#fff" stroke-width="2" fill="none"/>
+            <circle cx="38" cy="38" r="5" stroke="#fff" stroke-width="2" fill="none"/>
+          </svg>
+          <span>AirDrone</span>
+        </div>
+        <h1>Painel de controle do drone de monitoramento ambiental</h1>
+        <p>Acompanhe em tempo real os dados de CO, temperatura, umidade e luminosidade coletados pelo ESP32 embarcado.</p>
+      </div>
+      <div>
+        <div class="telemetry-chip">
+          <span>ESP32-WROOM-32</span>
+          <span>CO</span>
+          <span>Temperatura / Umidade</span>
+          <span>LDR</span>
+        </div>
+      </div>
+      <svg class="flight-path" width="220" height="220" viewBox="0 0 220 220" fill="none">
+        <path d="M10 190 C 60 130, 100 160, 140 100 S 200 40, 210 10" stroke="#ffffff" stroke-opacity=".35" stroke-width="2" stroke-dasharray="6 6"/>
+      </svg>
+    </div>
+    <div class="login-form">
+      <div class="eyebrow">Acesso restrito · Pré-voo</div>
+      <h2>Entrar no painel</h2>
+      <div class="sub">Informe suas credenciais de operador para acessar os dados do drone.</div>
+      <form id="loginForm" autocomplete="off">
+        <div class="field">
+          <label for="user">Usuário</label>
+          <input id="user" type="text" placeholder="admin" required>
+        </div>
+        <div class="field">
+          <label for="pass">Senha</label>
+          <input id="pass" type="password" placeholder="••••••••" required>
+        </div>
+        <button class="login-btn" type="submit">Iniciar sessão →</button>
+        <div class="error-msg" id="errorMsg">Usuário ou senha inválidos. Tente novamente.</div>
+      </form>
+      <div class="hint">Demonstração: usuário <b>admin</b> · senha <b>drone2026</b></div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= DASHBOARD SCREEN ================= -->
+<div id="dashboard-screen">
+  <div class="topbar">
+    <div class="brand">
+      <svg viewBox="0 0 48 48" fill="none">
+        <circle cx="24" cy="24" r="4.5" fill="#155bb5"/>
+        <line x1="24" y1="24" x2="10" y2="10" stroke="#155bb5" stroke-width="2.4"/>
+        <line x1="24" y1="24" x2="38" y2="10" stroke="#155bb5" stroke-width="2.4"/>
+        <line x1="24" y1="24" x2="10" y2="38" stroke="#155bb5" stroke-width="2.4"/>
+        <line x1="24" y1="24" x2="38" y2="38" stroke="#155bb5" stroke-width="2.4"/>
+        <circle cx="10" cy="10" r="5.5" stroke="#155bb5" stroke-width="2.4" fill="none"/>
+        <circle cx="38" cy="10" r="5.5" stroke="#155bb5" stroke-width="2.4" fill="none"/>
+        <circle cx="10" cy="38" r="5.5" stroke="#155bb5" stroke-width="2.4" fill="none"/>
+        <circle cx="38" cy="38" r="5.5" stroke="#155bb5" stroke-width="2.4" fill="none"/>
+      </svg>
+      <span>AirDrone</span>
+    </div>
+    <div class="top-right">
+      <div class="status-pill"><span class="dot"></span> Drone online · telemetria ao vivo</div>
+      <button class="logout-btn" id="logoutBtn">Sair</button>
+    </div>
+  </div>
+
+  <div class="wrap">
+
+    <div class="hero-row">
+      <div class="hero-card">
+        <div class="eyebrow">Missão atual · Voo 014</div>
+        <h1>Monitoramento de qualidade do ar acoplado ao drone</h1>
+        <p>Módulo ESP32-S3 conectado ao painel, transmitindo indicadores ambientais e luminosidade via Wi-Fi durante o voo.</p>
+        <div class="hero-stats">
+          <div><span class="num" id="stat-alt">62 m</span><span class="lbl">Altitude</span></div>
+          <div><span class="num" id="stat-bat">78%</span><span class="lbl">Bateria</span></div>
+          <div><span class="num" id="stat-speed">6.4 m/s</span><span class="lbl">Velocidade</span></div>
+          <div><span class="num" id="stat-time">00:07:32</span><span class="lbl">Tempo de voo</span></div>
+        </div>
+        <svg class="drone-mark" viewBox="0 0 48 48" fill="none">
+          <circle cx="24" cy="24" r="4.5" fill="#fff"/>
+          <line x1="24" y1="24" x2="10" y2="10" stroke="#fff" stroke-width="2"/>
+          <line x1="24" y1="24" x2="38" y2="10" stroke="#fff" stroke-width="2"/>
+          <line x1="24" y1="24" x2="10" y2="38" stroke="#fff" stroke-width="2"/>
+          <line x1="24" y1="24" x2="38" y2="38" stroke="#fff" stroke-width="2"/>
+          <circle cx="10" cy="10" r="5" stroke="#fff" stroke-width="2" fill="none"/>
+          <circle cx="38" cy="10" r="5" stroke="#fff" stroke-width="2" fill="none"/>
+          <circle cx="10" cy="38" r="5" stroke="#fff" stroke-width="2" fill="none"/>
+          <circle cx="38" cy="38" r="5" stroke="#fff" stroke-width="2" fill="none"/>
+        </svg>
+      </div>
+
+      <div class="aqi-card">
+        <div>
+          <div class="eyebrow">Índice de qualidade do ar</div>
+          <div class="aqi-badge">
+            <svg class="ring" viewBox="0 0 100 100">
+              <circle cx="50" cy="50" r="42" fill="none" stroke="#eaf4fc" stroke-width="10"/>
+              <circle id="aqiRing" cx="50" cy="50" r="42" fill="none" stroke="#1f9d63" stroke-width="10" stroke-linecap="round" stroke-dasharray="264" stroke-dashoffset="180" transform="rotate(-90 50 50)"/>
+            </svg>
+            <div class="txt">
+              <div class="val" id="aqiValue">42 ppm</div>
+              <div class="lvl" id="aqiLevel" style="color:#1f9d63;">Bom</div>
+            </div>
+          </div>
+        </div>
+        <div class="aqi-note">Índice visual baseado nos dados ambientais recebidos do ESP32 em tempo real.</div>
+      </div>
+    </div>
+
+    <div class="section-title">
+      <h2>Sensores em tempo real</h2>
+      <div class="updated">Última atualização: <span id="lastUpdate">agora mesmo</span></div>
+    </div>
+
+    <div class="gauges" id="gaugeGrid">
+      <!-- gauges injected by JS -->
+    </div>
+
+    <div class="grid-2">
+      <div class="panel">
+        <h3>Histórico de CO — últimos 60s</h3>
+        <div class="chart-wrap"><canvas id="coChart"></canvas></div>
+      </div>
+      <div class="panel">
+        <h3>Telemetria do drone</h3>
+        <div class="telemetry-list">
+          <div class="telemetry-row"><span class="k">📍 Coordenadas</span><span class="v">-12.9714, -38.5014</span></div>
+          <div class="telemetry-row"><span class="k">🔋 Bateria</span><span class="v" id="tel-bat">78%</span></div>
+          <div class="telemetry-row"><span class="k">📶 Sinal RF</span><span class="v">-58 dBm</span></div>
+          <div class="telemetry-row"><span class="k">🧭 Rumo</span><span class="v">NE 42°</span></div>
+          <div class="telemetry-row"><span class="k">⬆️ Altitude</span><span class="v" id="tel-alt">62 m</span></div>
+          <div class="telemetry-row"><span class="k">🌡️ Temp. da bateria</span><span class="v">31.2 °C</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="section-title">
+      <h2>Alertas recentes</h2>
+    </div>
+    <div class="panel">
+      <div class="alerts">
+        <div class="alert-item"><span class="t">14:32:08</span><span>Leitura de CO estável em 42 ppm — dentro do limite seguro (abaixo de 50 ppm).</span></div>
+        <div class="alert-item warn"><span class="t">14:28:41</span><span>Umidade relativa monitorada dentro da faixa operacional do sistema.</span></div>
+        <div class="alert-item"><span class="t">14:15:02</span><span>Drone decolou. Início da coleta de dados ambientais — Voo 014.</span></div>
+      </div>
+    </div>
+
+    <div class="section-title">
+      <h2>Sobre o projeto</h2>
+    </div>
+    <div class="about-grid">
+      <div class="about-card">
+        <div class="num">01 · HARDWARE</div>
+        <h4>ESP32 + sensores embarcados</h4>
+        <p>Microcontrolador ESP32-S3 centraliza a coleta dos indicadores ambientais e envia os dados via Wi-Fi para este painel.</p>
+      </div>
+      <div class="about-card">
+        <div class="num">02 · PLATAFORMA</div>
+        <h4>Módulo acoplado ao drone</h4>
+        <p>O conjunto de sensores é fixado em um drone convencional, permitindo mapear a qualidade do ar em diferentes altitudes e regiões durante o voo.</p>
+      </div>
+      <div class="about-card">
+        <div class="num">03 · OBJETIVO</div>
+        <h4>Monitoramento ambiental aéreo</h4>
+        <p>Demonstrar um painel de monitoramento ambiental aéreo, correlacionando CO, temperatura, umidade e luminosidade em tempo real.</p>
+      </div>
+    </div>
+
+  </div>
+
+  <footer>AirDrone · Projeto acadêmico de monitoramento ambiental com ESP32-S3 · Dados em tempo real do módulo ESP32-S3</footer>
+</div>
+
+<script>
+/* ======================================================
+   CONFIGURAÇÃO DO ESP32
+   ======================================================
+
+   O painel consome os dados pela rota /dados fornecida pelo servidor.
+*/
+let ESP32_URL = "/dados";
+
+/* ---------------- LOGIN LOGIC ---------------- */
+const VALID_USER = "admin";
+const VALID_PASS = "drone2026";
+
+document.getElementById("loginForm").addEventListener("submit", function(e){
+  e.preventDefault();
+
+  const u = document.getElementById("user").value.trim();
+  const p = document.getElementById("pass").value.trim();
+  const err = document.getElementById("errorMsg");
+
+  if(u === VALID_USER && p === VALID_PASS){
+    localStorage.setItem("airdrone_logado", "sim");
+    document.getElementById("login-screen").style.display = "none";
+    document.getElementById("dashboard-screen").style.display = "block";
+    initDashboard();
+  } else {
+    err.style.display = "block";
+    const card = document.querySelector(".login-card");
+    card.classList.remove("shake");
+    void card.offsetWidth;
+    card.classList.add("shake");
+  }
+});
+
+document.getElementById("logoutBtn").addEventListener("click", function(){
+  localStorage.removeItem("airdrone_logado");
+  document.getElementById("dashboard-screen").style.display = "none";
+  document.getElementById("login-screen").style.display = "flex";
+  document.getElementById("errorMsg").style.display = "none";
+  document.getElementById("loginForm").reset();
+});
+
+/* ---------------- GAUGE BUILDER ---------------- */
+const gaugeDefs = [
+  {
+    id:"co",
+    tag:"CO",
+    label:"Monóxido de Carbono",
+    unit:"ppm",
+    value:42,
+    min:0,
+    max:100,
+    color:"#1f9d63",
+    thresholds:[[35,"#1f9d63","Bom"],[70,"#e08a1e","Moderado"],[999,"#d8483b","Ruim"]]
+  },
+  {
+    id:"temp",
+    tag:"TEMP",
+    label:"Temperatura",
+    unit:"°C",
+    value:28,
+    min:0,
+    max:50,
+    color:"#1e6fd9",
+    thresholds:[[35,"#1e6fd9","Normal"],[42,"#e08a1e","Elevada"],[999,"#d8483b","Alta"]]
+  },
+  {
+    id:"hum",
+    tag:"UMID",
+    label:"Umidade Relativa",
+    unit:"%",
+    value:62,
+    min:0,
+    max:100,
+    color:"#5ac8fa",
+    thresholds:[[70,"#1f9d63","Normal"],[85,"#e08a1e","Alta"],[999,"#d8483b","Saturada"]]
+  },
+  {
+    id:"lux",
+    tag:"LDR",
+    label:"Luminosidade",
+    unit:"lx",
+    value:15000,
+    min:0,
+    max:20000,
+    color:"#e08a1e",
+    thresholds:[[15000,"#1f9d63","Normal"],[18000,"#e08a1e","Intensa"],[999999,"#d8483b","Excesso"]]
+  },
+];
+
+function statusFor(def, value){
+  for(const [limit,color,label] of def.thresholds){
+    if(value <= limit) return {color,label};
+  }
+  return {color:"#d8483b", label:"Crítico"};
+}
+
+function buildGauge(def){
+  const r = 42;
+  const c = 2 * Math.PI * r;
+
+  return `
+    <div class="gauge-card" id="card-${def.id}">
+      <div class="tag">${def.tag}</div>
+      <div class="label">${def.label}</div>
+      <svg width="110" height="110" viewBox="0 0 100 100">
+        <circle cx="50" cy="50" r="${r}" fill="none" stroke="#eaf4fc" stroke-width="9"/>
+        <circle id="arc-${def.id}" cx="50" cy="50" r="${r}" fill="none" stroke="${def.color}" stroke-width="9"
+          stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${c}" transform="rotate(-90 50 50)"/>
+      </svg>
+      <div class="value" id="val-${def.id}">${def.value}</div>
+      <div class="unit">${def.unit}</div>
+      <div class="status ok" id="status-${def.id}">—</div>
+    </div>`;
+}
+
+function updateGauge(def, value){
+  const r = 42;
+  const c = 2 * Math.PI * r;
+  const pct = Math.min(1, Math.max(0, (value - def.min) / (def.max - def.min)));
+  const offset = c - pct * c;
+
+  const arc = document.getElementById(`arc-${def.id}`);
+  const val = document.getElementById(`val-${def.id}`);
+  const badge = document.getElementById(`status-${def.id}`);
+
+  if(!arc || !val || !badge) return;
+
+  arc.style.strokeDashoffset = offset;
+
+  if(def.id === "lux") {
+    val.textContent = Math.round(value);
+  } else {
+    val.textContent = value.toFixed(1);
+  }
+
+  const st = statusFor(def, value);
+
+  badge.textContent = st.label;
+  badge.className = "status " + (st.color === "#1f9d63" ? "ok" : st.color === "#e08a1e" ? "warn" : "bad");
+  arc.setAttribute("stroke", st.color);
+}
+
+let coChart;
+let dashboardStarted = false;
+let tickCount = 0;
+let flightSeconds = 452;
+let intervaloESP32 = null;
+let ultimoEstadoAlerta = null;
+
+/* ---------------- DASHBOARD INIT ---------------- */
+function initDashboard(){
+  if(dashboardStarted) return;
+  dashboardStarted = true;
+
+  configurarUrlESP32();
+
+  document.getElementById("gaugeGrid").innerHTML = gaugeDefs.map(buildGauge).join("");
+  gaugeDefs.forEach(def => updateGauge(def, def.value));
+
+  const ctx = document.getElementById("coChart").getContext("2d");
+
+  const labels = Array.from({length:20}, (_,i) => `-${(19-i)*3}s`);
+  const data = Array.from({length:20}, () => null);
+
+  coChart = new Chart(ctx, {
+    type:"line",
+    data:{
+      labels,
+      datasets:[{
+        label:"CO (ppm)",
+        data,
+        borderColor:"#1e6fd9",
+        backgroundColor:"rgba(30,111,217,0.12)",
+        fill:true,
+        tension:.35,
+        pointRadius:0,
+        borderWidth:2.5
+      }]
+    },
+    options:{
+      responsive:true,
+      maintainAspectRatio:false,
+      plugins:{ legend:{ display:false } },
+      scales:{
+        x:{
+          grid:{ display:false },
+          ticks:{ color:"#7590a8", font:{ family:"JetBrains Mono", size:10 } }
+        },
+        y:{
+          grid:{ color:"#eaf4fc" },
+          ticks:{ color:"#7590a8", font:{ family:"JetBrains Mono", size:10 } },
+          suggestedMin:20,
+          suggestedMax:90
+        }
+      }
+    }
+  });
+
+  buscarDadosESP32();
+  intervaloESP32 = setInterval(buscarDadosESP32, 1000);
+}
+
+function configurarUrlESP32(){
+  // Usa a rota local do servidor de telemetria.
+  // Isso evita ficar preso em IP antigo salvo no navegador.
+  localStorage.removeItem("airdrone_esp32_url");
+  ESP32_URL = "/dados";
+}
+
+/* ---------------- ESP32 REALTIME ---------------- */
+async function buscarDadosESP32(){
+  try{
+    const resposta = await fetch(ESP32_URL + "?t=" + Date.now(), {
+      method:"GET",
+      cache:"no-store",
+      headers:{
+        "Cache-Control":"no-cache",
+        "Pragma":"no-cache"
+      }
+    });
+
+    if(!resposta.ok){
+      throw new Error("ESP32 respondeu com erro HTTP " + resposta.status);
+    }
+
+    const dados = await resposta.json();
+
+    aplicarDadosESP32(dados);
+
+  } catch(erro){
+    console.log("Erro ao buscar dados de telemetria:", erro);
+    mostrarESP32Offline();
+  }
+}
+
+function aplicarDadosESP32(dados){
+  const co = Number(dados.co);
+  const temperatura = Number(dados.temperatura);
+  const umidade = Number(dados.umidade);
+  const luminosidade = Number(dados.luminosidade);
+
+  if(Number.isNaN(co) || Number.isNaN(temperatura) || Number.isNaN(umidade) || Number.isNaN(luminosidade)){
+    console.log("JSON recebido, mas algum campo veio inválido:", dados);
+    return;
+  }
+
+  const sensorCO = gaugeDefs.find(d => d.id === "co");
+  const sensorTemp = gaugeDefs.find(d => d.id === "temp");
+  const sensorHum = gaugeDefs.find(d => d.id === "hum");
+  const sensorLux = gaugeDefs.find(d => d.id === "lux");
+
+  sensorCO.value = co;
+  sensorTemp.value = temperatura;
+  sensorHum.value = umidade;
+  sensorLux.value = luminosidade;
+
+  updateGauge(sensorCO, co);
+  updateGauge(sensorTemp, temperatura);
+  updateGauge(sensorHum, umidade);
+  updateGauge(sensorLux, luminosidade);
+
+  atualizarAQI(co);
+  atualizarGraficoCO(co);
+  atualizarStatusESP32(dados);
+  atualizarTelemetria();
+  atualizarAlertaRecente(dados);
+}
+
+function atualizarAQI(co){
+  const aqiValue = document.getElementById("aqiValue");
+  const aqiRing = document.getElementById("aqiRing");
+  const aqiLevel = document.getElementById("aqiLevel");
+
+  if(!aqiValue || !aqiRing || !aqiLevel) return;
+
+  aqiValue.textContent = co.toFixed(0) + " ppm";
+
+  const c = 264;
+  const pct = Math.min(1, co / 100);
+  aqiRing.style.strokeDashoffset = c - pct * c;
+
+  let color;
+  let label;
+
+  if(co <= 35){
+    color = "#1f9d63";
+    label = "Bom";
+  } else if(co <= 70){
+    color = "#e08a1e";
+    label = "Moderado";
+  } else {
+    color = "#d8483b";
+    label = "Ruim";
+  }
+
+  aqiRing.setAttribute("stroke", color);
+  aqiLevel.textContent = label;
+  aqiLevel.style.color = color;
+}
+
+function atualizarGraficoCO(co){
+  if(!coChart) return;
+
+  coChart.data.labels.push("agora");
+  coChart.data.labels.shift();
+
+  coChart.data.datasets[0].data.push(co.toFixed(1));
+  coChart.data.datasets[0].data.shift();
+
+  coChart.update("none");
+}
+
+function atualizarStatusESP32(dados){
+  const statusPill = document.querySelector(".status-pill");
+  const lastUpdate = document.getElementById("lastUpdate");
+
+  if(!statusPill) return;
+
+  statusPill.innerHTML = '<span class="dot"></span> ESP32 online · telemetria ao vivo';
+
+  if(lastUpdate){
+    lastUpdate.textContent = new Date().toLocaleTimeString("pt-BR");
+  }
+}
+
+function mostrarESP32Offline(){
+  const statusPill = document.querySelector(".status-pill");
+
+  if(statusPill){
+    statusPill.innerHTML = '<span class="dot" style="background:#d8483b; box-shadow:0 0 0 4px rgba(216,72,59,.18);"></span> ESP32 offline';
+  }
+}
+
+function atualizarTelemetria(){
+  tickCount++;
+  flightSeconds += 1;
+
+  const bat = Math.max(0, 78 - tickCount * 0.02).toFixed(0);
+  document.getElementById("stat-bat").textContent = bat + "%";
+  document.getElementById("tel-bat").textContent = bat + "%";
+
+  const alt = (62 + Math.sin(tickCount / 4) * 3).toFixed(0);
+  document.getElementById("stat-alt").textContent = alt + " m";
+  document.getElementById("tel-alt").textContent = alt + " m";
+
+  const speed = (6.4 + Math.sin(tickCount / 3) * 1.1).toFixed(1);
+  document.getElementById("stat-speed").textContent = speed + " m/s";
+
+  const h = String(Math.floor(flightSeconds / 3600)).padStart(2, "0");
+  const m = String(Math.floor((flightSeconds % 3600) / 60)).padStart(2, "0");
+  const s = String(flightSeconds % 60).padStart(2, "0");
+
+  document.getElementById("stat-time").textContent = `${h}:${m}:${s}`;
+}
+
+function atualizarAlertaRecente(dados){
+  const alertaAtual = dados.alerta === true;
+
+  if(ultimoEstadoAlerta === alertaAtual){
+    return;
+  }
+
+  ultimoEstadoAlerta = alertaAtual;
+
+  const lista = document.querySelector(".alerts");
+
+  if(!lista){
+    return;
+  }
+
+  const hora = new Date().toLocaleTimeString("pt-BR");
+
+  let classe = "alert-item";
+  let texto = "Leituras recebidas do ESP32. Sistema operando normalmente.";
+
+  if(alertaAtual){
+    classe = "alert-item warn";
+    texto = "Atenção operacional registrada pelo ESP32. Verificar leituras ambientais.";
+  }
+
+  const item = document.createElement("div");
+  item.className = classe;
+  item.innerHTML = `<span class="t">${hora}</span><span>${texto}</span>`;
+
+  lista.prepend(item);
+
+  while(lista.children.length > 4){
+    lista.removeChild(lista.lastElementChild);
+  }
+}
+
+/* ---------------- MANTER PAINEL APOS F5 ---------------- */
+window.addEventListener("load", function(){
+  if(localStorage.getItem("airdrone_logado") === "sim"){
+    document.getElementById("login-screen").style.display = "none";
+    document.getElementById("dashboard-screen").style.display = "block";
+    initDashboard();
+  }
+});
+
+
+/* ======================================================
+   ATUALIZACAO AUTOMATICA DA TELEMETRIA
+   Este bloco força o painel a buscar a rota /dados
+   a cada 1 segundo, evitando cache do navegador.
+   ====================================================== */
+(function(){
+  const URL_LOCAL_DADOS = "/dados";
+
+  function setTexto(id, texto){
+    const el = document.getElementById(id);
+    if(el) el.textContent = texto;
+  }
+
+  function atualizarGaugeDireto(id, valor){
+    if(typeof gaugeDefs === "undefined" || typeof updateGauge !== "function") return;
+
+    const def = gaugeDefs.find(item => item.id === id);
+    if(!def) return;
+
+    def.value = valor;
+    updateGauge(def, valor);
+  }
+
+  function atualizarAqiDireto(co){
+    const aqiValue = document.getElementById("aqiValue");
+    const aqiRing = document.getElementById("aqiRing");
+    const aqiLevel = document.getElementById("aqiLevel");
+
+    if(!aqiValue || !aqiRing || !aqiLevel) return;
+
+    aqiValue.textContent = co.toFixed(0) + " ppm";
+
+    const c = 264;
+    const pct = Math.min(1, Math.max(0, co / 100));
+    aqiRing.style.strokeDashoffset = c - pct * c;
+
+    let color = "#1f9d63";
+    let label = "Bom";
+
+    if(co > 35 && co <= 70){
+      color = "#e08a1e";
+      label = "Moderado";
+    }
+
+    if(co > 70){
+      color = "#e08a1e";
+      label = "Moderado";
+    }
+
+    aqiRing.setAttribute("stroke", color);
+    aqiLevel.textContent = label;
+    aqiLevel.style.color = color;
+  }
+
+  function atualizarGraficoDireto(co){
+    if(typeof coChart === "undefined" || !coChart) return;
+
+    coChart.data.labels.push(new Date().toLocaleTimeString("pt-BR"));
+    coChart.data.labels.shift();
+
+    coChart.data.datasets[0].data.push(co.toFixed(1));
+    coChart.data.datasets[0].data.shift();
+
+    coChart.update("none");
+  }
+
+  function atualizarStatusDireto(){
+    const statusPill = document.querySelector(".status-pill");
+    if(statusPill){
+      statusPill.innerHTML = '<span class="dot"></span> ESP32 online · telemetria em tempo real';
+    }
+
+    setTexto("lastUpdate", new Date().toLocaleTimeString("pt-BR"));
+  }
+
+  async function atualizarDoServidorLocal(){
+    try{
+      const resposta = await fetch(URL_LOCAL_DADOS + "?nocache=" + Date.now(), {
+        method: "GET",
+        cache: "no-store",
+        headers: {
+          "Cache-Control": "no-cache",
+          "Pragma": "no-cache"
+        }
+      });
+
+      if(!resposta.ok){
+        throw new Error("Erro HTTP " + resposta.status);
+      }
+
+      const dados = await resposta.json();
+
+      const co = Number(dados.co);
+      const temperatura = Number(dados.temperatura);
+      const umidade = Number(dados.umidade);
+      const luminosidade = Number(dados.luminosidade);
+
+      if([co, temperatura, umidade, luminosidade].some(Number.isNaN)){
+        console.log("Dados inválidos recebidos:", dados);
+        return;
+      }
+
+      atualizarGaugeDireto("co", co);
+      atualizarGaugeDireto("temp", temperatura);
+      atualizarGaugeDireto("hum", umidade);
+      atualizarGaugeDireto("lux", luminosidade);
+
+      atualizarAqiDireto(co);
+      atualizarGraficoDireto(co);
+      atualizarStatusDireto();
+
+      console.log("Painel atualizado:", dados);
+
+    } catch(erro){
+      console.log("Falha ao atualizar telemetria:", erro);
+      const statusPill = document.querySelector(".status-pill");
+      if(statusPill){
+        statusPill.innerHTML = '<span class="dot" style="background:#d8483b; box-shadow:0 0 0 4px rgba(216,72,59,.18);"></span> Servidor de telemetria offline';
+      }
+    }
+  }
+
+  function iniciarAtualizacaoForcada(){
+    if(window.airdroneAtualizacaoForcada){
+      clearInterval(window.airdroneAtualizacaoForcada);
+    }
+
+    atualizarDoServidorLocal();
+    window.airdroneAtualizacaoForcada = setInterval(atualizarDoServidorLocal, 1000);
+  }
+
+  window.addEventListener("load", function(){
+    setTimeout(iniciarAtualizacaoForcada, 800);
+  });
+
+  document.addEventListener("submit", function(event){
+    if(event.target && event.target.id === "loginForm"){
+      setTimeout(iniciarAtualizacaoForcada, 800);
+    }
+  });
+})();
+
+</script>
+</body>
+</html>
